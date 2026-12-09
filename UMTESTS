@@ -1,0 +1,10 @@
+halt.um
+output.um
+math.um
+cmov.um
+input.um
+segment.um
+unmap.um
+map-stress.um
+loadp-jump.um
+loadp-segment.um

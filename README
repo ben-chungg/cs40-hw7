@@ -1,0 +1,146 @@
+Assignment: HW06 - um
+Submitter: Benjamin Chung (bchung04)
+Partner: John Li (jli62)
+
+
+
+--- ACKNOWLEDGEMENTS ---
+
+- We received help from the official CS-40 website
+- We used bitpack.c from HW4, written by
+  Ben and his HW4 partner, Charles Rowe.
+
+AI:
+- We Googled C programming questions, which includes
+  the Google/Gemini AI summary that automatically appears.
+
+
+--- IMPLEMENTED ---
+
+Everything should work as expected.
+
+
+--- ARCHITECTURE ---
+
+um.c (driver file):
+- Checks command line arguments
+- Passes file name to executor to run um, returns result
+
+executor:
+- Load the program: store instructions from .um file with segment
+- Execute instructions with loop
+    - uses operation for decoding instructions
+    - uses segment for memory operations
+- Loop invariant: In every iteration, the program points to the first
+                  segment in memory
+- Secret: The state of the machine (registers and the counter),
+          and what the instructions do
+
+segment:
+- Functions to store and modify state of memory 
+- Memory is represented as a table of UArray_Ts indexed by ids
+- Free ids are stored as a Hanson sequence
+- Secret: Mapping of 32-bit ids to memory and how
+          the load program instruction is carried out
+
+operation:
+- Uses methods from bitpack to extract fields from a (uint32_t) word
+- Secret: The layout of an instruction (i.e. which bits are opcode, 
+  registers, and loag value in an instruction)
+
+bitpack (HW4):
+- bitwise operations on uint64_t
+- only used to extract fields in this assignment
+
+--- UM TESTS ---
+
+halt.um
+- What: Halt stops the machine with no output.
+- How: the program is only a Halt. Expected output is empty.
+
+output.um
+- What: Load Value and Output.
+- How: loads and prints 'H', 'i', '!', and newline. Expected "Hi!\n".
+
+math.um
+- What: Add, Multiply, Divide, and NAND, including wraparound mod 2^32.
+- How: each result is added to a constant or reduced into 0-255 and
+  printed:
+  - 48 + 6 prints '6'; 7 * 9 prints '?'
+  - 0xFFFFFFFF (NAND of 0 and 0) + 53 wraps to 52 and prints '4'
+  - 0xFFFFFFFF * 0xFFFFFFFF wraps to 1; adding 48 prints '1'
+  - 700 / 7 prints 'd'; 55 / 10 truncates to 5 and prints '5'
+  - NAND of all 1s with all 1s is 0; adding 65 prints 'A'
+  - NAND twice on 111 and 124 gives their AND, 108, and prints 'l'
+  - 0xFFFFFFFF / 2^24 prints byte 255
+  Expected "64?1d5Al\377".
+
+cmov.um
+- What: Conditional Move moves only when r[C] is not 0.
+- How: tries it with C = 0 (no move, prints 'A'), C = 1 (moves, 'B'),
+  C = 0xFFFFFFFF ('C'), and C = 2^24, whose low bits are all 0 ('D').
+  Expected "ABCD".
+
+input.0 / input.um
+- What: Input, including bytes outside printable ASCII and the
+  end-of-input value.
+- How: input.0 is "Hi" followed by byte 255. The program echoes three
+  inputs, then reads once more at end of input, adds 66 to the result,
+  and prints it. If Input loaded 0xFFFFFFFF, the sum wraps to 65 and
+  prints 'A'. Expected "Hi\377A".
+
+segment.um
+- What: Segmented Load and Store, Map Segment, and that segment 0
+  holds the program.
+- How: loads word 0 of segment 0 (the first Load Value instruction,
+  0xD2000005) and divides by 2^24 to print 210. Maps two 5-word
+  segments, checks that new words are 0 (prints '0' twice), stores
+  'X', 'Y', and 'Z' at different offsets in different segments, then
+  loads and prints them to show segments do not overlap.
+  Expected "\322" "00XYZ".
+
+unmap.um
+- What: Unmap Segment, and that unmapped identifiers can be reused.
+- How: maps a segment, stores 'X', unmaps it, maps again, and checks
+  the new segment is zeroed (prints '0'). Then maps A and B, stores 'A'
+  and 'B', unmaps A, and checks B is intact (prints 'B'). Maps C,
+  stores 'C', and checks B is unchanged ('B') and C is correct ('C').
+  Does not assume identifiers are reused. Expected "0BBC".
+
+map-stress.um
+- What: many Map and Unmap instructions do not run out of memory or
+  slow down, and Load Program with segment 0 works as a jump.
+- How: a loop maps and unmaps a 100-word segment 50,000 times. A
+  conditional move picks the loop's start or exit address, and
+  Load Program with B = 0 jumps there. Prints '!' at the end.
+
+loadp-jump.um
+- What: Load Program with B = 0 only changes the program counter.
+- How: loads a target address and jumps over a print of 'B' to a
+  print of 'J'. Expected "J".
+
+loadp-segment.um
+- What: Load Program replaces segment 0 with a copy of another segment
+  and starts at the given offset.
+- How: maps a 5-word segment and fills it with the words of a small
+  program (building each 32-bit word with multiply and add, since Load
+  Value holds only 25 bits). Then loads that segment and jumps to word
+  2, skipping a print of 'X', so it prints 'L' and halts.
+  Expected "L".
+
+
+--- Time for 50 Million Instructions ---
+
+Midmark has 30109 instructions, and our program ran it at 2 seconds max.
+
+This means the time for 50 million instructions should be ~55-56 minutes
+(assuming time per instruction is consistent)
+
+
+--- HOURS SPENT ---
+
+Analyzing problems: ~5 hours
+
+Preparing the design: ~5 hours
+
+Solving problems: ~10 hours
