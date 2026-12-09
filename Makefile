@@ -58,4 +58,4 @@ writetests: umlabwrite.o umlab.o
 	$(CC) $(LDFLAGS) $^ -o $@ $(LDLIBS)
 
 clean:
-	rm -f um writetests *.o *.out *.um
+	rm -f um writetests *.o *.out *.um callgrind.out.*
