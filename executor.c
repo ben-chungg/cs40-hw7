@@ -164,70 +164,69 @@ static int run(Segments_T segments)
         uint32_t word = program[counter];
         counter++;
 
-        int a = get_a(word);
-        int b = get_b(word);
-        int c = get_c(word);
-
         switch (get_opcode(word)) {
         case 0:
             // conditional move
-            if (r[c] != 0)
-                    r[a] = r[b];
+            if (r[get_c(word)] != 0)
+                    r[get_a(word)] = r[get_b(word)];
             break;
         case 1:
             // segmented load
-            r[a] = segments_load(segments, r[b], r[c]);
+            r[get_a(word)] = segments_load(segments, r[get_b(word)], r[get_c(word)]);
             break;
         case 2:
             // segmented store
-            segments_store(segments, r[a], r[b], r[c]);
+            segments_store(segments, r[get_a(word)], r[get_b(word)], r[get_c(word)]);
             break;
         case 3:
             // addition
-            r[a] = r[b] + r[c];
+            r[get_a(word)] = r[get_b(word)] + r[get_c(word)];
             break;
         case 4:
             // multiplication
-            r[a] = r[b] * r[c];
+            r[get_a(word)] = r[get_b(word)] * r[get_c(word)];
             break;
         case 5:
             // division
-            r[a] = r[b] / r[c];
+            r[get_a(word)] = r[get_b(word)] / r[get_c(word)];
             break;
         case 6:
             // bitwise NAND
-            r[a] = ~(r[b] & r[c]);
+            r[get_a(word)] = ~(r[get_b(word)] & r[get_c(word)]);
             break;
         case 7:
             // halt
             return EXIT_SUCCESS;
         case 8:
             // map segment
-            r[b] = segments_map(segments, r[c]);
+            r[get_b(word)] = segments_map(segments, r[get_c(word)]);
             break;
         case 9:
             // unmap segment
-            segments_unmap(segments, r[c]);
+            segments_unmap(segments, r[get_c(word)]);
             break;
         case 10:
             // output
-            putc((int)r[c], stdout);
+            putc((int)r[get_c(word)], stdout);
             break;
         case 11:
             // input
-            {
+        {
             int ch = getc(stdin);
-            r[c] = (ch == EOF) ? ~(uint32_t)0 : (uint32_t)ch;
+            r[get_c(word)] = (ch == EOF) ? ~(uint32_t)0 : (uint32_t)ch;
             break;
-            }
+        }
         case 12:
             // load program
+        {
+            int b = get_b(word);
             if (r[b] != 0) {
                 segments_load_program(segments, r[b]);
                 program = segments_program(segments);
             }
-            counter = r[c];
+            counter = r[get_c(word)];
             break;
+        }
         case 13:
             // load value
             r[get_load_a(word)] = get_value(word);

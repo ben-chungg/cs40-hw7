@@ -24,7 +24,7 @@
 
 #define MAX_WIDTH 64
 
-const Except_T Bitpack_Overflow = { "Overflow packing bits" };
+/*const Except_T Bitpack_Overflow = { "Overflow packing bits" };
 
 static uint64_t shiftRightU(uint64_t x, unsigned n)
 {
@@ -51,7 +51,7 @@ static inline uint64_t Bitpack_getu(uint64_t word, unsigned width, unsigned lsb)
 
         // Move field to bit 0, keep 'width' bits
         return shiftRightU(word, lsb) & mask(width);
-}
+} */
 
 /********** get_opcode ********
  *
@@ -69,7 +69,7 @@ static inline uint64_t Bitpack_getu(uint64_t word, unsigned width, unsigned lsb)
  ************************/
 static inline uint32_t get_opcode(uint32_t word)
 {
-    return Bitpack_getu(word, 4, 28);
+    return word >> 28;
 }
 
 /********** get_a ********
@@ -88,7 +88,7 @@ static inline uint32_t get_opcode(uint32_t word)
  ************************/
 static inline uint32_t get_a(uint32_t word) 
 {
-    return Bitpack_getu(word, 3, 6);
+    return (word >> 6) & 7;
 }
 
 /********** get_b ********
@@ -107,7 +107,7 @@ static inline uint32_t get_a(uint32_t word)
  ************************/
 static inline uint32_t get_b(uint32_t word)
 {
-    return Bitpack_getu(word, 3, 3);
+    return (word >> 3) & 7;
 }
 
 /********** get_c ********
@@ -126,7 +126,7 @@ static inline uint32_t get_b(uint32_t word)
  ************************/
 static inline uint32_t get_c(uint32_t word)
 {
-    return Bitpack_getu(word, 3, 0);
+    return word & 7;
 }
 
 /********** get_load_a ********
@@ -145,7 +145,7 @@ static inline uint32_t get_c(uint32_t word)
  ************************/
 static inline uint32_t get_load_a(uint32_t word)
 {
-    return Bitpack_getu(word, 3, 25);
+    return (word >> 25) & 7;
 }
 
 /********** get_value ********
@@ -164,7 +164,7 @@ static inline uint32_t get_load_a(uint32_t word)
  ************************/
 static inline uint32_t get_value(uint32_t word)
 {
-    return Bitpack_getu(word, 25, 0);
+    return word & 0x1FFFFFF;
 }
 
 #endif

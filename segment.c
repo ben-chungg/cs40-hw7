@@ -24,17 +24,29 @@
 #include <stdint.h>
 #include <assert.h>
 #include <seq.h>
-#include <uarray.h>
+#include <string.h>
 #include "segment.h"
 
 #define INITIAL_CAPACITY 16
 
+typedef struct {
+    uint32_t length;
+    uint32_t words[];
+} Segment;
+
 struct Segments_T {
-    UArray_T *table; 
+    Segment **table;
     uint32_t capacity; 
     uint32_t next_id; 
     Seq_T free_ids; 
 };
+
+static Segment *segment_new(uint32_t length){
+    Segment *seg = calloc(1, sizeof(*seg) + (size_t)length * sizeof(uint32_t));
+    assert(seg != NULL);
+    seg->length = length;
+    return seg; 
+}
 
 /********** grow_table ********
  *
@@ -61,7 +73,7 @@ static void grow_table(Segments_T s, uint32_t id)
     while(new_capacity <= id){
         new_capacity *= 2;
     }
-    UArray_T *new_table = realloc(s->table, new_capacity * sizeof(*new_table));
+    Segment **new_table = realloc(s->table, new_capacity * sizeof(*new_table));
     assert(new_table != NULL);
     for(uint32_t i = s->capacity; i < new_capacity; i++){
         new_table[i] = NULL;
@@ -97,10 +109,8 @@ Segments_T segments_new(const uint32_t *program, uint32_t length)
     s->table = calloc(s->capacity, sizeof(*s->table));
     assert(s->table != NULL);
 
-    UArray_T zero = UArray_new((int)length, sizeof(uint32_t));
-    for(uint32_t i = 0; i < length; i++){
-        *(uint32_t *)UArray_at(zero, i) = program[i];
-    }
+    Segment *zero = segment_new(length);
+    memcpy(zero->words, program, (size_t)length * sizeof(*program));
     s->table[0] = zero;
     s->next_id = 1;
     s->free_ids = Seq_new(0);
@@ -128,9 +138,7 @@ void segments_free(Segments_T *s)
 {
     assert(s != NULL && *s != NULL);
     for(uint32_t i = 0; i < (*s)->next_id; i++){
-        if((*s)->table[i] != NULL){
-            UArray_free(&(*s)->table[i]);
-        }
+        free((*s)->table[i]);
     }
     Seq_free(&(*s)->free_ids);
     free((*s)->table);
@@ -174,7 +182,7 @@ uint32_t segments_map(Segments_T s, uint32_t length)
         }
     }
 
-    s->table[id] = UArray_new((int)length, sizeof(uint32_t));
+    s->table[id] = segment_new(length);
     return id;
 }
 
@@ -197,7 +205,8 @@ uint32_t segments_map(Segments_T s, uint32_t length)
  ************************/
 void segments_unmap(Segments_T s, uint32_t id)
 {
-    UArray_free(&s->table[id]);
+    free(s->table[id]);
+    s->table[id] = NULL;
     Seq_addhi(s->free_ids, (void *)(uintptr_t)id);
 }
 
@@ -220,7 +229,7 @@ void segments_unmap(Segments_T s, uint32_t id)
  ************************/
 uint32_t segments_load(Segments_T s, uint32_t id, uint32_t offset)
 {
-    return *(uint32_t *)UArray_at(s->table[id], offset);
+   return s->table[id]->words[offset];
 }
 
 /********** segments_store ********
@@ -244,9 +253,8 @@ uint32_t segments_load(Segments_T s, uint32_t id, uint32_t offset)
 void segments_store(Segments_T s, uint32_t id, uint32_t offset,
                          uint32_t value)
 {
-    *(uint32_t *)UArray_at(s->table[id], offset) = value;
+    s->table[id]->words[offset] = value;
 }
-
 /********** segments_load_program ********
  *
  * Replace segment 0 with a duplicate of another segment
@@ -270,9 +278,11 @@ void segments_load_program(Segments_T s, uint32_t id)
         return;
     }
 
-    UArray_T temp = UArray_copy(s->table[id], UArray_length(s->table[id]));
-    UArray_free(&s->table[0]);
-    s->table[0] = temp; 
+    uint32_t length = s->table[id]->length;
+    Segment *copy = segment_new(length);
+    memcpy(copy->words, s->table[id]->words, (size_t)length * sizeof(uint32_t));
+    free(s->table[0]);
+    s->table[0] = copy;
 }
 
 /********** segments_program ********
@@ -292,7 +302,7 @@ void segments_load_program(Segments_T s, uint32_t id)
  ************************/
 uint32_t *segments_program(Segments_T s)
 {
-    return (uint32_t *)UArray_at(s->table[0], 0);
+    return s->table[0]->words;
 }
 
 /********** segments_program_length ********
@@ -309,5 +319,5 @@ uint32_t *segments_program(Segments_T s)
  ************************/
 uint32_t segments_program_length(Segments_T s)
 {
-    return (uint32_t)UArray_length(s->table[0]);
+    return s->table[0]->length;
 }
